@@ -1,0 +1,6 @@
+{
+  "name": "Ausgaben-Tracker & Monatsauswertung",
+  "description": "Persönliche Ausgabenverfolgung, Budgetverwaltung pro Kategorie und visuelle Monatsberichte mit geräteübergreifender Synchronisation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
