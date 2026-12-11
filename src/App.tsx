@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { StorageService } from './services/storageService';
 import {
   Expense,
@@ -70,9 +70,27 @@ export default function App() {
   };
 
   // Auth listener
+  const lastSyncedUserId = useRef<string | null>(null);
   useEffect(() => {
     const unsubAuth = StorageService.onAuthChange((user) => {
       setCurrentUser(user);
+
+      // Lokale Eingaben beim ersten Login automatisch in die Cloud übernehmen,
+      // damit nichts verloren geht.
+      if (user && lastSyncedUserId.current !== user.id) {
+        lastSyncedUserId.current = user.id;
+        StorageService.autoMigrateLocalDataIfCloudEmpty()
+          .then((count) => {
+            if (count > 0) {
+              showToast(
+                `${count} lokal gespeicherte ${count === 1 ? 'Ausgabe wurde' : 'Ausgaben wurden'} in die Cloud übernommen.`
+              );
+            }
+          })
+          .catch((err) => console.error('Automatische Cloud-Übernahme fehlgeschlagen:', err));
+      } else if (!user) {
+        lastSyncedUserId.current = null;
+      }
     });
     return () => unsubAuth();
   }, []);

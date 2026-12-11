@@ -12,6 +12,7 @@ import {
 
 const LOCAL_STORAGE_EXPENSES_KEY = 'ausgaben_app_expenses_v1';
 const LOCAL_STORAGE_SETTINGS_KEY = 'ausgaben_app_settings_v1';
+const LOCAL_STORAGE_MIGRATION_FLAG = 'ausgaben_app_cloud_migrated_v1_';
 
 const VALID_CATEGORIES: CategoryId[] = [
   'rent',
@@ -523,15 +524,83 @@ export class StorageService {
   /**
    * Lädt die lokal gespeicherten Ausgaben in das angemeldete Cloud-Konto hoch.
    * Bereits vorhandene IDs werden überschrieben, es entstehen keine Duplikate.
+   * Existiert in der Cloud noch keine Einstellungszeile, werden auch die
+   * lokalen Budget-Limits und die Währung übernommen.
    */
   public static async migrateLocalDataToCloud(): Promise<number> {
     const user = this.currentUser;
     if (!isSupabaseMode || !user) return 0;
 
     const localExpenses = this.getLocalExpenses();
-    if (localExpenses.length === 0) return 0;
+    if (localExpenses.length > 0) {
+      await this.importExpenses(localExpenses);
+    }
 
-    await this.importExpenses(localExpenses);
+    const { data: existingSettings, error } = await getSupabase()
+      .from('settings')
+      .select('user_id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (!error && !existingSettings) {
+      await this.saveSettings(this.getLocalSettings());
+    }
+
     return localExpenses.length;
+  }
+
+  /**
+   * Übernimmt lokale Daten nach dem ersten Login automatisch in die Cloud,
+   * damit Eingaben von vor der Anmeldung nicht verloren gehen. Läuft pro
+   * Konto und Gerät nur einmal und nur, wenn das Cloud-Konto noch leer ist.
+   */
+  public static async autoMigrateLocalDataIfCloudEmpty(): Promise<number> {
+    const user = this.currentUser;
+    if (!isSupabaseMode || !user) return 0;
+    if (this.getLocalExpenses().length === 0) return 0;
+
+    const flagKey = `${LOCAL_STORAGE_MIGRATION_FLAG}${user.id}`;
+    try {
+      if (localStorage.getItem(flagKey) === '1') return 0;
+    } catch {
+      return 0;
+    }
+
+    const [expensesCheck, settingsCheck] = await Promise.all([
+      getSupabase()
+        .from('expenses')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .limit(1),
+      getSupabase()
+        .from('settings')
+        .select('user_id', { head: true })
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ]);
+
+    if (expensesCheck.error) {
+      console.warn('[Supabase] Automatische Datenübernahme übersprungen:', expensesCheck.error);
+      return 0;
+    }
+
+    const cloudHasData =
+      (expensesCheck.count ?? 0) > 0 || (!settingsCheck.error && Boolean(settingsCheck.data));
+    if (cloudHasData) {
+      try {
+        localStorage.setItem(flagKey, '1');
+      } catch {
+        // ignorieren
+      }
+      return 0;
+    }
+
+    const count = await this.migrateLocalDataToCloud();
+    try {
+      localStorage.setItem(flagKey, '1');
+    } catch {
+      // ignorieren
+    }
+    return count;
   }
 }

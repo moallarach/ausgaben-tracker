@@ -174,14 +174,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({ isOpen, onClose, currentUs
                 </div>
                 <p>
                   Die App funktioniert vollständig offline und speichert deine Ausgaben auf diesem
-                  Gerät. Für den Abgleich zwischen Smartphone und PC müssen in Netlify die
+                  Gerät. Für den Abgleich zwischen Smartphone und PC müssen beim Build die
                   Umgebungsvariablen <code>VITE_SUPABASE_URL</code> und{' '}
-                  <code>VITE_SUPABASE_ANON_KEY</code> gesetzt und neu deployed werden.
+                  <code>VITE_SUPABASE_ANON_KEY</code> gesetzt und die Seite neu deployed werden.
                 </p>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Die komplette Anleitung steht in der Datei <strong>ANLEITUNG-SUPABASE-NETLIFY.md</strong>{' '}
-                im Projekt.
+                Die komplette Anleitung steht in der Datei{' '}
+                <strong>ANLEITUNG-SUPABASE-NETLIFY.md</strong> im Projekt.
               </p>
             </div>
           )}
