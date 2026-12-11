@@ -125,6 +125,10 @@ revoke all on public.settings from anon;
 grant select, insert, update, delete on public.expenses to authenticated;
 grant select, insert, update, delete on public.settings to authenticated;
 
+-- Wichtig für Realtime-Löschungen: vollständige Zeile im WAL,
+-- damit auch andere Geräte das Löschen sofort mitbekommen.
+alter table public.expenses replica identity full;
+
 -- ----------------------------------------------------------------------------
 -- 6. Realtime für Live-Synchronisation zwischen Geräten aktivieren
 -- ----------------------------------------------------------------------------
